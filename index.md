@@ -1,12 +1,12 @@
-# NewsOff: Privacy Policy
+# News Blocker: Privacy Policy
 
 Last updated: 8 December 2026
 
-NewsOff (formerly called News Blocker) is a browser extension that blocks news websites. It is built to work entirely inside your own browser.
+News Blocker is a browser extension that blocks news websites. It is built to work entirely inside your own browser.
 
 ## Data we collect
 
-None. NewsOff does not collect, store on any server, send, sell or share any personal information or browsing data. There are no accounts, no analytics, no tracking and no ads.
+None. News Blocker does not collect, store on any server, send, sell or share any personal information or browsing data. There are no accounts, no analytics, no tracking and no ads.
 
 ## What stays in your browser
 
@@ -18,11 +18,11 @@ None. NewsOff does not collect, store on any server, send, sell or share any per
 
 **The page you tried to open:** kept in temporary browser memory only, so the blocked page can show which site was blocked. It is cleared when the tab or browser closes.
 
-None of this ever leaves your browser through NewsOff.
+None of this ever leaves your browser through News Blocker.
 
 ## Permissions
 
-NewsOff asks for permission to work on all websites only so it can block news sites wherever they are. It never reads or changes the content of the pages you visit.
+News Blocker asks for permission to work on all websites only so it can block news sites wherever they are. It never reads or changes the content of the pages you visit.
 
 ## Removing your data
 
