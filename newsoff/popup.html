@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    body { width: 340px; padding: 14px 14px 10px; }
+    /* When opened as a full page instead of the toolbar popup, center it. */
+    @media (min-width: 500px) {
+      html { min-height: 100%; display: grid; place-items: center; background: var(--bg); }
+    }
+
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    header img { width: 28px; height: 28px; }
+    header h1 { font-size: 15px; margin: 0; flex: 1; letter-spacing: -.01em; }
+
+    /* toggle switch */
+    .switch { position: relative; width: 44px; height: 26px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .switch span {
+      position: absolute; inset: 0; border-radius: 99px; background: var(--off);
+      transition: background .2s; cursor: pointer;
+    }
+    .switch span::after {
+      content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px;
+      border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25);
+      transition: transform .2s;
+    }
+    .switch input:checked + span { background: var(--accent-strong); }
+    .switch input:checked + span::after { transform: translateX(18px); }
+    .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px; margin-bottom: 10px; }
+
+    /* status hero */
+    .hero { display: flex; align-items: center; gap: 14px; }
+    .hero .ring {
+      width: 52px; height: 52px; border-radius: 50%; flex: none; display: grid; place-items: center;
+      background: var(--accent-soft); color: var(--accent-strong); transition: background .2s, color .2s;
+    }
+    .hero.off .ring { background: var(--off-soft); color: var(--off); }
+    .hero.paused .ring { background: var(--warn-soft); color: var(--warn); }
+    .hero h2 { font-size: 17px; margin: 0 0 2px; letter-spacing: -.01em; }
+    .hero p { margin: 0; color: var(--muted); font-size: 12.5px; }
+
+    .pause { margin-top: 12px; }
+    .pause .lbl { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-bottom: 6px; }
+    .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .chip {
+      border: 1px solid var(--line); background: var(--bg); color: var(--text);
+      border-radius: 99px; padding: 6px 4px; font-size: 12.5px; font-weight: 600; white-space: nowrap;
+    }
+    .chip:hover { border-color: var(--warn); }
+
+    .break-row { margin-top: 12px; }
+    .countdown { font-size: 30px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--warn); }
+    .bar { height: 6px; border-radius: 99px; background: var(--warn-soft); overflow: hidden; margin: 6px 0 10px; }
+    .bar span { display: block; height: 100%; background: var(--warn); border-radius: 99px; transition: width 1s linear; }
+    .break-actions { display: flex; gap: 6px; }
+    .break-actions .btn { flex: 1; }
+
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 12px; }
+    .stat { background: var(--bg); border-radius: 10px; padding: 8px 6px; text-align: center; }
+    .stat b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+    .stat small { color: var(--muted); font-size: 11px; }
+
+    /* current site */
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+    .site { display: flex; align-items: center; gap: 10px; }
+    .site .name { flex: 1; min-width: 0; }
+    .site .host { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-top: 3px; }
+    .pill.blocked { background: var(--danger-soft); color: var(--danger); }
+    .pill.allowed { background: var(--accent-soft); color: var(--accent-strong); }
+    .pill.neutral { background: var(--off-soft); color: var(--muted); }
+
+    /* lists */
+    .tabs { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 10px; margin-bottom: 8px; }
+    .tabs button { flex: 1; border: 0; background: none; color: var(--muted); padding: 6px; border-radius: 8px; font-weight: 600; font-size: 12.5px; }
+    .tabs button[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+    ul { list-style: none; padding: 0; margin: 0; max-height: 150px; overflow-y: auto; }
+    li { display: flex; align-items: center; gap: 8px; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+    li:last-child { border-bottom: 0; }
+    li span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li button { border: 0; background: none; color: var(--muted); width: 24px; height: 24px; border-radius: 6px; font-size: 16px; line-height: 1; }
+    li button:hover, li button:focus-visible { background: var(--danger-soft); color: var(--danger); }
+    .empty { color: var(--muted); font-size: 12.5px; text-align: center; padding: 10px 0 4px; }
+
+    footer { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 0; font-size: 12px; color: var(--muted); }
+    footer button { background: none; border: 0; color: var(--muted); padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+    footer button:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <h1>NewsOff</h1>
+    <label class="switch" data-i18n-title="toggleTitle">
+      <input type="checkbox" id="enabled" data-i18n-aria="toggleTitle">
+      <span></span>
+    </label>
+  </header>
+
+  <section class="card">
+    <div class="hero" id="hero">
+      <div class="ring">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path id="hero-mark" d="M9 12l2 2 4-4"/></svg>
+      </div>
+      <div>
+        <h2 id="status-title"></h2>
+        <p id="status-sub"></p>
+      </div>
+    </div>
+    <div class="pause" id="pause-row" hidden>
+      <span class="lbl" data-i18n="pauseLabel"></span>
+      <div class="chips">
+        <button class="chip" data-pause="5" data-i18n="pause5"></button>
+        <button class="chip" data-pause="15" data-i18n="pause15"></button>
+        <button class="chip" data-pause="30" data-i18n="pause30"></button>
+        <button class="chip" data-pause="60" data-i18n="pause60"></button>
+      </div>
+    </div>
+    <div class="break-row" id="break-row" hidden>
+      <div class="countdown" id="countdown" aria-live="off">0:00</div>
+      <div class="bar"><span id="bar"></span></div>
+      <div class="break-actions">
+        <button class="btn secondary" id="extend" data-i18n="extend5"></button>
+        <button class="btn accent" id="resume" data-i18n="resumeNow"></button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="stat-today">0</b><small data-i18n="statToday"></small></div>
+      <div class="stat"><b id="stat-total">0</b><small data-i18n="statTotal"></small></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <p class="label" data-i18n="thisSite"></p>
+    <div class="site">
+      <div class="name">
+        <div class="host" id="cur-host">&nbsp;</div>
+        <span class="pill neutral" id="cur-pill">&hellip;</span>
+      </div>
+      <button class="btn small" id="cur-action" hidden></button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-custom" data-list="customSites" aria-selected="true"><span data-i18n="tabBlocked"></span> <span id="n-custom"></span></button>
+      <button role="tab" id="tab-allowed" data-list="allowedSites" aria-selected="false"><span data-i18n="tabAllowed"></span> <span id="n-allowed"></span></button>
+    </div>
+    <ul id="list" role="tabpanel"></ul>
+  </section>
+
+  <footer>
+    <button id="guide" data-i18n="howItWorks"></button>
+    <span id="version"></span>
+  </footer>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
