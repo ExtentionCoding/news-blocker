@@ -2,7 +2,7 @@
 
 Last updated: 17 December 2026
 
-NewsOff (formerly called News Blocker) is a browser extension that blocks news websites. It is built to work entirely inside your own browser.
+NewsOff is a browser extension that blocks news websites. It is built to work entirely inside your own browser.
 
 ## Data we collect
 
