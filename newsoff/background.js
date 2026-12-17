@@ -8,6 +8,8 @@
 //     so "until Chrome closes" ends by itself when the browser closes)
 // Settings (chrome.storage.sync): enabled, pausedUntil, customSites, allowedSites.
 // Session (chrome.storage.session): tempAllowed = { domain: expiresAt | 0 } (0 = until Chrome closes).
+// "Just this time" allows are session rules tied to one tab (rule id = tab id),
+// remembered as once_<tabId> = domain. They end when the tab leaves that site or closes.
 
 const STATIC_RULESET = "news";
 const CUSTOM_RULE_ID = 1;
@@ -165,6 +167,57 @@ async function reblockOpenNewsTabs() {
   );
 }
 
+const BLOCKED_PAGE = chrome.runtime.getURL("blocked.html");
+
+// Send tabs that show the blocked page back to the site they wanted, if that
+// site is allowed now (break started, blocking turned off, site allowed).
+async function releaseBlockedTabs() {
+  const s = await chrome.storage.sync.get(DEFAULTS);
+  const builtIn = s.enabled ? await loadBuiltIn() : null;
+  const custom = new Set(s.customSites);
+  const allowed = new Set(s.allowedSites);
+  const { tempAllowed = {} } = await chrome.storage.session.get("tempAllowed");
+  const temp = new Set(Object.keys(tempAllowed));
+  const stillBlocked = (host) =>
+    s.enabled && (inAny(host, builtIn) || inAny(host, custom)) && !inAny(host, allowed) && !inAny(host, temp);
+
+  const tabs = await chrome.tabs.query({});
+  for (const tab of tabs) {
+    if (!tab.url || !tab.url.startsWith(BLOCKED_PAGE)) continue;
+    const key = "nav_" + tab.id;
+    const { [key]: url } = await chrome.storage.session.get(key);
+    if (!url) continue;
+    let host = "";
+    try {
+      host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+    if (host && !stillBlocked(host)) chrome.tabs.update(tab.id, { url }).catch(() => {});
+  }
+}
+
+// "Just this time": let one tab open one site until it leaves that site.
+async function allowOnce(tabId, domain) {
+  await chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [tabId],
+    addRules: [
+      {
+        id: tabId,
+        priority: 3,
+        action: { type: "allow" },
+        condition: { requestDomains: [domain], tabIds: [tabId], resourceTypes: ["main_frame"] }
+      }
+    ]
+  });
+  await chrome.storage.session.set({ ["once_" + tabId]: domain });
+}
+
+async function endAllowOnce(tabId) {
+  await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [tabId] }).catch(() => {});
+  await chrome.storage.session.remove("once_" + tabId);
+}
+
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === RESUME_ALARM) {
     chrome.storage.sync.set({ enabled: true, pausedUntil: 0 });
@@ -179,17 +232,37 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 // Remember the address each tab was heading to, so the blocked page can
 // show which site was blocked.
-chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId, url }) => {
+chrome.webNavigation.onBeforeNavigate.addListener(async ({ tabId, frameId, url }) => {
   if (frameId !== 0 || !/^https?:/.test(url)) return;
   chrome.storage.session.set({ ["nav_" + tabId]: url });
+
+  // Leaving a site that was allowed "just this time" ends that allow.
+  const key = "once_" + tabId;
+  const { [key]: domain } = await chrome.storage.session.get(key);
+  if (domain) {
+    let host = "";
+    try {
+      host = new URL(url).hostname.replace(/^www\./, "");
+    } catch {}
+    if (!inAny(host, new Set([domain]))) await endAllowOnce(tabId);
+  }
 });
 chrome.tabs.onRemoved.addListener((tabId) => {
   chrome.storage.session.remove("nav_" + tabId);
+  endAllowOnce(tabId);
 });
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg && msg.type === "apply") {
     applyRules().then(() => sendResponse(true), () => sendResponse(false));
+    return true;
+  }
+  if (msg && msg.type === "allowOnce" && sender.tab && msg.domain) {
+    allowOnce(sender.tab.id, msg.domain).then(() => sendResponse(true), () => sendResponse(false));
+    return true;
+  }
+  if (msg && msg.type === "endAllowOnce" && Number.isInteger(msg.tabId)) {
+    endAllowOnce(msg.tabId).then(() => sendResponse(true), () => sendResponse(false));
     return true;
   }
 });
@@ -204,6 +277,12 @@ chrome.runtime.onStartup.addListener(applyRules);
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "sync" || (area === "session" && changes.tempAllowed)) {
     const turnedOn = area === "sync" && changes.enabled && changes.enabled.newValue === true && changes.enabled.oldValue === false;
-    applyRules().then(() => turnedOn && reblockOpenNewsTabs());
+    // A break started, blocking was turned off, or a site was allowed: open the sites
+    // that are waiting on a blocked page.
+    const loosened =
+      (area === "sync" && changes.enabled && changes.enabled.newValue === false) ||
+      (area === "sync" && changes.allowedSites) ||
+      area === "session";
+    applyRules().then(() => (turnedOn ? reblockOpenNewsTabs() : loosened && releaseBlockedTabs()));
   }
 });

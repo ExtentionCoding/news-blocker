@@ -16,6 +16,13 @@ async function init() {
       host = toDomain(url);
     }
   }
+  // On a break or blocking is off (e.g. this page was reloaded): go to the site.
+  const s = await getSettings();
+  if (originalUrl && !s.enabled) {
+    location.replace(originalUrl);
+    return;
+  }
+
   if (host) {
     $("site").textContent = host;
     $("site").title = host;
@@ -57,11 +64,17 @@ $("allow-no").onclick = () => {
   $("allow").hidden = false;
 };
 
-// "2" / "15" = minutes, "session" = until Chrome closes, "always" = permanently.
+// "once" = just this time (this tab, until it leaves the site), "2" / "15" = minutes,
+// "session" = until Chrome closes, "always" = permanently.
 document.querySelectorAll("[data-allow]").forEach((b) =>
   b.addEventListener("click", async () => {
     document.querySelectorAll("[data-allow]").forEach((x) => (x.disabled = true));
     const choice = b.dataset.allow;
+    if (choice === "once") {
+      await chrome.runtime.sendMessage({ type: "allowOnce", domain: host });
+      location.replace(originalUrl);
+      return;
+    }
     if (choice === "always") {
       const s = await getSettings();
       await chrome.storage.sync.set({

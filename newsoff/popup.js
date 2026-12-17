@@ -143,7 +143,16 @@ async function renderCurrent(s) {
     if (current.onBlockedPage && current.url) chrome.tabs.update(current.tab.id, { url: current.url });
   };
 
-  if (temp && !allowed && (custom || listed)) {
+  const onceKey = "once_" + current.tab.id;
+  const { [onceKey]: onceDomain } = await chrome.storage.session.get(onceKey);
+  const once = onceDomain && !current.onBlockedPage && inSet(host, new Set([onceDomain]));
+
+  if (once && !allowed && !temp && (custom || listed)) {
+    show("allowed", "siteOnce", "btnBlockAgain", "danger", async () => {
+      await chrome.runtime.sendMessage({ type: "endAllowOnce", tabId: current.tab.id });
+      chrome.tabs.reload(current.tab.id);
+    });
+  } else if (temp && !allowed && (custom || listed)) {
     show(
       "allowed",
       temp.until ? "siteTempUntil" : "siteTempSession",
